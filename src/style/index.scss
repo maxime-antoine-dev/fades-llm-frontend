@@ -1,0 +1,319 @@
+@use "sass:map";
+
+/* ---------------------------------------
+   Palette + tokens (SCSS -> CSS variables)
+---------------------------------------- */
+
+$palette: (
+
+  greyDark:#292B3C,
+  greyNormal:#353953,
+  greyLight: #474D75,
+  greyLighter: #626891,
+
+  blue:#3E57FE,
+  teal:#5DE9DB,
+
+  bg: #ffffff,
+  text: #ffffff,
+  muted: #aaa,
+
+  loader-track: #aaa
+);
+
+@function c($key) {
+  @return map.get($palette, $key);
+}
+
+:root {
+  --color-bg: #{c(greyNormal)};
+  --color-text: #{c(text)};
+  --color-muted: #{c(muted)};
+  --color-border: #{c(border)};
+  --color-border-soft: #{c(border-soft)};
+  --color-input-border: #{c(input-border)};
+
+  --color-surface: #{c(greyDark)};
+  --color-surface-muted: #{c(greyLight)};
+  --color-surface-soft: #{c(greyLighter)};
+
+  --color-primary: #{c(blue)};
+
+  --color-loader-track: #{c(loader-track)};
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+
+  --container-max: 1100px;
+
+  --font-sans: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+
+  --shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04);
+}
+
+/* ---------------------------------------
+   Base
+---------------------------------------- */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.app {
+  min-height: 100vh;
+}
+
+.main {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 24px;
+}
+
+/* ---------------------------------------
+   Navbar
+---------------------------------------- */
+
+.navbar {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+  z-index: 10;
+  box-shadow: var(--shadow-1);
+
+  &__inner {
+    max-width: var(--container-max);
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__brand {
+    border: none;
+    background: transparent;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    padding: 6px 8px;
+    font-size: 14px;
+    color: var(--color-text);
+  }
+
+  &__menu {
+    display: flex;
+    gap: 10px;
+  }
+
+  &__link {
+    border: none;
+    background: transparent;
+    padding: 6px 8px;
+    cursor: pointer;
+    font-size: 14px;
+    opacity: 0.9;
+    color: var(--color-text);
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+  }
+}
+
+/* ---------------------------------------
+   Pages / Typography
+---------------------------------------- */
+
+.title {
+  margin: 0 0 14px;
+  font-size: 34px;
+  line-height: 1.15;
+}
+
+.page {
+  padding-top: 8px;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+/* ---------------------------------------
+   Analyze
+---------------------------------------- */
+
+.analyze {
+  padding-top: 8px;
+
+  &__single {
+  }
+
+  &__split {
+    display: flex;
+    gap: 18px;
+    align-items: stretch;
+    animation: fadeIn 180ms ease-out;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.textarea {
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  &:disabled {
+    color: #aaa;
+  }
+}
+
+.actions {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ---------------------------------------
+   Buttons
+---------------------------------------- */
+
+.button {
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-weight: 600;
+  border: none;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &--secondary {
+    background: transparent;
+    color: var(--color-text);
+  }
+}
+
+/* ---------------------------------------
+   Loader
+---------------------------------------- */
+
+.loaderRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.loader {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--color-loader-track);
+  border-top-color: var(--color-primary);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------------------------------------
+   Panels
+---------------------------------------- */
+
+.panel {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  background: var(--color-surface);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  &__actions {
+    margin-top: 12px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  &__busy {
+    padding: 10px;
+  }
+}
+
+.linkButton {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  color: var(--color-text);
+
+  &:hover {
+    background: var(--color-surface-soft);
+  }
+}
+
+.response {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ---------------------------------------
+   Responsive
+---------------------------------------- */
+
+@media (max-width: 900px) {
+  .analyze__split {
+    flex-direction: column;
+  }
+}

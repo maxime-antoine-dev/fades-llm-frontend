@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import Button from "../components/Button";
-import Loader from "../components/Loader";
+import AiLoader from "../components/AiLoader";
 import TextArea from "../components/TextArea";
-import usePersistedState from "../hooks/userPersistedState";
+import Panel from "../components/Panel";
 import type { AnalyzeState, JobType } from "../types/analyse";
+import usePersistedState from "../hooks/userPersistedState";
 
-const STORAGE_KEY = "fades.analyze.state.v2";
+const STORAGE_KEY = "fades.analyze.state.v3";
 
 const initialState: AnalyzeState = {
   status: "idle",
@@ -34,14 +35,13 @@ function simulateAnalyzeCall(inputText: string): Promise<string> {
           `${inputText.length} characters.`,
         ].join("\n")
       );
-    }, 1200);
+    }, 5200);
   });
 }
 
 function simulateRewriteCall(inputText: string): Promise<string> {
   return new Promise((resolve) => {
     setTimeout(() => {
-      // Very simple placeholder rewrite: trim lines, normalize spaces, and add a header.
       const cleaned = inputText
         .split("\n")
         .map((l) => l.trim())
@@ -62,25 +62,22 @@ function simulateRewriteCall(inputText: string): Promise<string> {
           "- Later, this will call your API endpoint for rewriting.",
         ].join("\n")
       );
-    }, 1100);
+    }, 3100);
   });
 }
 
 export default function AnalyzePage() {
-  const [state, setState] = usePersistedState<AnalyzeState>(
-    STORAGE_KEY,
-    initialState
-  );
+  const [state, setState] = usePersistedState<AnalyzeState>(STORAGE_KEY, initialState);
   const inFlightRef = useRef(false);
 
   const { status, layout, text, response, job } = state;
 
+  const isBusy = status === "loading";
+  const busyLabel = job === "rewrite" ? "Rewriting…" : "Analyzing…";
+
   const canEdit = status === "idle";
   const showSingle = layout === "single";
   const showSplit = layout === "split";
-
-  const isBusy = status === "loading";
-  const busyLabel = job === "rewrite" ? "Rewriting…" : "Analyzing…";
 
   const setText = useCallback(
     (nextText: string) => {
@@ -138,22 +135,17 @@ export default function AnalyzePage() {
     [setState, text]
   );
 
-  const runFirstAnalyze = useCallback(
-    () => startJob("analyze", false),
-    [startJob]
-  );
+  const runFirstAnalyze = useCallback(() => startJob("analyze", false), [startJob]);
   const retryAnalyze = useCallback(() => startJob("analyze", true), [startJob]);
   const rewriteText = useCallback(() => startJob("rewrite", true), [startJob]);
 
-  // Resume after refresh if we were mid-job.
+  // Resume after refresh if mid-job
   useEffect(() => {
     if (status !== "loading") return;
     if (!text.trim()) {
       resetToNewAnalyze();
       return;
     }
-
-    // Resume exactly the same job type once.
     if (!inFlightRef.current) {
       startJob(job ?? "analyze", true);
     }
@@ -171,72 +163,66 @@ export default function AnalyzePage() {
         <div className="analyze__single">
           <h1 className="title">Detect Fallacies</h1>
 
-          <TextArea
-            value={text}
-            onChange={setText}
-            disabled={!canEdit}
-            placeholder="Paste or type text to analyze..."
-            rows={10}
-          />
-
-          <div className="actions">
-            {!isBusy && (
-              <Button onClick={runFirstAnalyze} disabled={!text.trim()}>
-                Analyze
-              </Button>
-            )}
-
-            {isBusy && <Loader label={busyLabel} />}
-          </div>
+          {/* ✅ Bordure “thinking” aussi lors de la première analyse */}
+          <Panel
+            title="Input"
+            isThinking={isBusy}
+            actions={
+              !isBusy ? (
+                <Button variant="primary" onClick={runFirstAnalyze} disabled={!text.trim()}>
+                  Analyze
+                </Button>
+              ) : (
+                <AiLoader label={busyLabel} />
+              )
+            }
+          >
+            <TextArea
+              value={text}
+              onChange={setText}
+              disabled={!canEdit}
+              placeholder="Paste or type text to analyze..."
+              rows={10}
+            />
+          </Panel>
         </div>
       )}
 
       {showSplit && (
         <div className="analyze__split">
-          <div className="panel">
-            <div className="panel__header">
-              <h2 className="panel__title">Input</h2>
-            </div>
+          <Panel
+            title="Input"
+            isThinking={isBusy}
+            actions={
+              <>
+                {/* ✅ Primary: Rewrite */}
+                <Button variant="primary" onClick={rewriteText} disabled={isBusy || !text.trim()}>
+                  Rewrite
+                </Button>
 
+                {/* ✅ Secondary: others */}
+                <Button variant="secondary" onClick={retryAnalyze} disabled={isBusy || !text.trim()}>
+                  Retry
+                </Button>
+
+                <Button variant="secondary" onClick={resetToNewAnalyze} disabled={isBusy}>
+                  New analyze
+                </Button>
+              </>
+            }
+          >
             <TextArea value={text} disabled rows={16} />
+          </Panel>
 
-            {/* ✅ New buttons under the left text */}
-            <div className="panel__actions">
-              <Button
-                className="button--secondary"
-                onClick={rewriteText}
-                disabled={isBusy || !text.trim()}
-              >
-                Rewrite
-              </Button>
-
-              <Button
-                className="button--secondary"
-                onClick={retryAnalyze}
-                disabled={isBusy || !text.trim()}
-              >
-                Retry
-              </Button>
-
-              <Button onClick={resetToNewAnalyze} disabled={isBusy}>
-                New analyze
-              </Button>
-            </div>
-          </div>
-
-          <div className="panel">
-            <div className="panel__header">
-              <h2 className="panel__title">Result</h2>
-            </div>
-
+          <Panel title="Result">
             {isBusy ? (
               <div className="panel__busy">
-                <Loader label={busyLabel} />
+                <AiLoader label={busyLabel} />
               </div>
             ) : (
               <pre className="response">{response || "No response."}</pre>
             )}
-          </div>
+          </Panel>
         </div>
       )}
     </section>

@@ -6,9 +6,26 @@ import Navbar from "./components/Navbar";
 
 type PageKey = "analyze" | "about" | "code";
 
+// Keep both in case you used older keys before
+const ANALYZE_STORAGE_KEYS = [
+  "fades.analyze.state.v1",
+  "fades.analyze.state.v2",
+  "fades.analyze.state.v3",
+];
+
 export default function App() {
-  // Simple client-side routing without react-router
   const [page, setPage] = useState<PageKey>("analyze");
+  const [resetNonce, setResetNonce] = useState(0);
+
+  const resetAllAndGoHome = () => {
+    try {
+      for (const k of ANALYZE_STORAGE_KEYS) localStorage.removeItem(k);
+    } catch {
+      // ignore
+    }
+    setPage("analyze");
+    setResetNonce((n) => n + 1); // forces AnalyzePage remount
+  };
 
   const menuItems: NavbarMenuItem[] = [
     { label: "Analyse", enabled: false, onClick: () => setPage("analyze") },
@@ -19,12 +36,12 @@ export default function App() {
   const content = useMemo(() => {
     if (page === "about") return <PlaceholderPage title="About" />;
     if (page === "code") return <PlaceholderPage title="Code" />;
-    return <AnalyzePage />;
-  }, [page]);
+    return <AnalyzePage key={resetNonce} />;
+  }, [page, resetNonce]);
 
   return (
     <div className="app">
-      <Navbar onHome={() => setPage("analyze")} menuItems={menuItems} />
+      <Navbar onHome={resetAllAndGoHome} menuItems={menuItems} />
       <main className="main">{content}</main>
     </div>
   );

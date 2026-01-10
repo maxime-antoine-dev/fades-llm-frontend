@@ -1,0 +1,33 @@
+@use "./config" as *;
+
+/* ---------------------------------------
+   Layout
+---------------------------------------- */
+
+.analyze {
+  padding-top: 8px;
+
+  &__split {
+    display: flex;
+    gap: 18px;
+    align-items: stretch;
+    animation: fadeIn 180ms ease-out;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 900px) {
+  .analyze__split {
+    flex-direction: column;
+  }
+}

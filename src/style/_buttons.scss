@@ -1,0 +1,75 @@
+@use "./config" as *;
+
+/* ---------------------------------------
+   Buttons / links
+---------------------------------------- */
+
+.button {
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  cursor: pointer;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease,
+    background 140ms ease;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  &--primary {
+    color: var(--white);
+    background: var(--grad-primary);
+
+    box-shadow: 0 10px 26px rgba(59, 130, 246, 0.18),
+      0 10px 26px rgba(20, 184, 166, 0.12);
+
+    &:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.06) saturate(1.05);
+      box-shadow: 0 16px 40px rgba(59, 130, 246, 0.22),
+        0 16px 40px rgba(20, 184, 166, 0.16);
+    }
+
+    &:active:not(:disabled) {
+      transform: translateY(0px);
+      filter: brightness(0.98);
+    }
+  }
+
+  &--secondary {
+    color: var(--color-text);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: var(--color-border-soft);
+
+    &:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+    }
+
+    &:active:not(:disabled) {
+      transform: translateY(0px);
+    }
+  }
+}
+
+.linkButton {
+  border: 1px solid var(--color-border-soft);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  color: var(--color-text);
+  transition: 140ms ease, transform 140ms ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.07);
+    transform: translateY(-1px);
+  }
+}

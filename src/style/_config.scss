@@ -1,0 +1,67 @@
+@use "sass:map";
+
+/* ---------------------------------------
+   Config (palette + helper)
+---------------------------------------- */
+
+$palette: (
+  bg: #070a12,
+  text: #e9eefc,
+  muted: rgba(233, 238, 252, 0.7),
+  border: rgba(255, 255, 255, 0.1),
+  border-soft: rgba(255, 255, 255, 0.07),
+  surface: rgba(255, 255, 255, 0.04),
+  surface-2: rgba(255, 255, 255, 0.06),
+  surface-muted: rgba(255, 255, 255, 0.03),
+  input-bg: rgba(0, 0, 0, 0.18),
+  input-border: rgba(255, 255, 255, 0.12),
+  blue: #3b82f6,
+  teal: #14b8a6,
+  white: #ffffff,
+);
+
+@function c($key) {
+  @return map.get($palette, $key);
+}
+
+/* ---------------------------------------
+   CSS variables (tokens)
+---------------------------------------- */
+
+:root {
+  --color-bg: #{c(bg)};
+  --color-text: #{c(text)};
+  --color-muted: #{c(muted)};
+  --color-border: #{c(border)};
+  --color-border-soft: #{c(border-soft)};
+
+  --color-surface: #{c(surface)};
+  --color-surface-2: #{c(surface-2)};
+  --color-surface-muted: #{c(surface-muted)};
+
+  --color-input-bg: #{c(input-bg)};
+  --color-input-border: #{c(input-border)};
+
+  --blue: #{c(blue)};
+  --teal: #{c(teal)};
+  --white: #{c(white)};
+
+  --grad-primary: linear-gradient(135deg, var(--blue), var(--teal));
+  --grad-primary-2: linear-gradient(
+    135deg,
+    rgba(59, 130, 246, 0.9),
+    rgba(20, 184, 166, 0.9)
+  );
+
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  --container-max: 1100px;
+
+  --font-sans: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial,
+    sans-serif;
+
+  --shadow-1: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 14px 40px rgba(0, 0, 0, 0.45);
+}

@@ -1,0 +1,56 @@
+@use "./config" as *;
+
+/* ---------------------------------------
+   Base
+---------------------------------------- */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background: radial-gradient(
+      1200px 700px at 15% 10%,
+      rgba(59, 130, 246, 0.2),
+      transparent 55%
+    ),
+    radial-gradient(
+      900px 600px at 85% 20%,
+      rgba(20, 184, 166, 0.18),
+      transparent 55%
+    ),
+    var(--color-bg);
+}
+
+.app {
+  min-height: 100vh;
+}
+
+.main {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.title {
+  margin: 0 0 14px;
+  font-size: 36px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.page {
+  padding-top: 8px;
+}

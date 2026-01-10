@@ -1,89 +1,63 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Button from "../components/Button";
 import AiLoader from "../components/AiLoader";
 import TextArea from "../components/TextArea";
 import Panel from "../components/Panel";
+import HighlightedText from "../components/HighlightedText";
+import FallacyCard from "../components/FallacyCard";
+import { getMockRewriteFromAnalysis, getRandomMockAnalysis } from "../mock/mockAnalysis";
 import type { AnalyzeState, JobType } from "../types/analyse";
 import usePersistedState from "../hooks/userPersistedState";
 
-const STORAGE_KEY = "fades.analyze.state.v3";
+const STORAGE_KEY = "fades.analyze.state.v4";
 
 const initialState: AnalyzeState = {
   status: "idle",
   layout: "single",
   job: null,
-  text: "",
-  response: "",
+  draftText: "",
+  analyzedText: "",
+  result: null,
   lastUpdatedAt: null,
 };
 
-function simulateAnalyzeCall(inputText: string): Promise<string> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(
-        [
-          "✅ Analysis complete (placeholder).",
-          "",
-          "Detected fallacies (example):",
-          "- Strawman (confidence: 0.71)",
-          "- Hasty generalization (confidence: 0.63)",
-          "",
-          "Explanation:",
-          "The text contains a broad conclusion based on limited evidence and misrepresents an opposing position.",
-          "",
-          "Original input length:",
-          `${inputText.length} characters.`,
-        ].join("\n")
-      );
-    }, 5200);
-  });
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
 }
 
-function simulateRewriteCall(inputText: string): Promise<string> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const cleaned = inputText
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .join(" ")
-        .replace(/\s+/g, " ");
+async function simulateAnalyze(): Promise<{ analyzedText: string; result: AnalyzeState["result"] }> {
+  await sleep(900 + Math.floor(Math.random() * 600));
+  const { analyzedText, result } = getRandomMockAnalysis();
+  return { analyzedText, result };
+}
 
-      resolve(
-        [
-          "✍️ Rewrite complete (placeholder).",
-          "",
-          "Rewritten version:",
-          "",
-          cleaned.length ? cleaned : "(empty)",
-          "",
-          "Notes:",
-          "- This is a simulated rewrite result.",
-          "- Later, this will call your API endpoint for rewriting.",
-        ].join("\n")
-      );
-    }, 3100);
-  });
+async function simulateRewrite(analyzedText: string): Promise<{ analyzedText: string; result: AnalyzeState["result"] }> {
+  await sleep(700 + Math.floor(Math.random() * 500));
+  const { analyzedText: rewritten, result } = getMockRewriteFromAnalysis(analyzedText);
+  return { analyzedText: rewritten, result };
 }
 
 export default function AnalyzePage() {
   const [state, setState] = usePersistedState<AnalyzeState>(STORAGE_KEY, initialState);
   const inFlightRef = useRef(false);
 
-  const { status, layout, text, response, job } = state;
+  const [hoveredFallacyId, setHoveredFallacyId] = useState<string | null>(null);
+
+  const { status, layout, draftText, analyzedText, result, job } = state;
 
   const isBusy = status === "loading";
   const busyLabel = job === "rewrite" ? "Rewriting…" : "Analyzing…";
 
-  const canEdit = status === "idle";
   const showSingle = layout === "single";
   const showSplit = layout === "split";
 
-  const setText = useCallback(
+  const canEdit = status === "idle";
+
+  const setDraftText = useCallback(
     (nextText: string) => {
       setState((s) => ({
         ...s,
-        text: nextText,
+        draftText: nextText,
         lastUpdatedAt: Date.now(),
       }));
     },
@@ -91,6 +65,7 @@ export default function AnalyzePage() {
   );
 
   const resetToNewAnalyze = useCallback(() => {
+    setHoveredFallacyId(null);
     setState({
       ...initialState,
       lastUpdatedAt: Date.now(),
@@ -99,63 +74,75 @@ export default function AnalyzePage() {
 
   const startJob = useCallback(
     async (jobType: JobType, keepSplitLayout: boolean) => {
-      const trimmed = text.trim();
-      if (!trimmed) return;
-
       if (inFlightRef.current) return;
       inFlightRef.current = true;
+
+      setHoveredFallacyId(null);
 
       setState((s) => ({
         ...s,
         status: "loading",
         job: jobType,
-        response: "",
         layout: keepSplitLayout ? "split" : "single",
         lastUpdatedAt: Date.now(),
       }));
 
       try {
-        const result =
-          jobType === "rewrite"
-            ? await simulateRewriteCall(trimmed)
-            : await simulateAnalyzeCall(trimmed);
+        if (jobType === "rewrite") {
+          const baseText = state.analyzedText || state.draftText || "";
+          const res = await simulateRewrite(baseText);
+
+          setState((s) => ({
+            ...s,
+            status: "done",
+            job: null,
+            layout: "split",
+            analyzedText: res.analyzedText,
+            result: res.result,
+            lastUpdatedAt: Date.now(),
+          }));
+          return;
+        }
+
+        // analyze
+        const res = await simulateAnalyze();
 
         setState((s) => ({
           ...s,
           status: "done",
           job: null,
-          response: result,
           layout: "split",
+          analyzedText: res.analyzedText,
+          result: res.result,
           lastUpdatedAt: Date.now(),
         }));
       } finally {
         inFlightRef.current = false;
       }
     },
-    [setState, text]
+    [setState, state.analyzedText, state.draftText]
   );
 
   const runFirstAnalyze = useCallback(() => startJob("analyze", false), [startJob]);
   const retryAnalyze = useCallback(() => startJob("analyze", true), [startJob]);
-  const rewriteText = useCallback(() => startJob("rewrite", true), [startJob]);
+  const rewrite = useCallback(() => startJob("rewrite", true), [startJob]);
 
   // Resume after refresh if mid-job
   useEffect(() => {
     if (status !== "loading") return;
-    if (!text.trim()) {
-      resetToNewAnalyze();
-      return;
-    }
-    if (!inFlightRef.current) {
-      startJob(job ?? "analyze", true);
-    }
-  }, [status, text, job, startJob, resetToNewAnalyze]);
+    if (inFlightRef.current) return;
+
+    // If we were loading after refresh, just redo the last job (demo behavior)
+    startJob(job ?? "analyze", true);
+  }, [status, job, startJob]);
 
   const layoutClass = useMemo(() => {
     if (showSplit) return "analyze analyze--split";
-    if (isBusy) return "analyze analyze--loading";
     return "analyze";
-  }, [showSplit, isBusy]);
+  }, [showSplit]);
+
+  const hasFallacy = Boolean(result?.has_fallacy);
+  const fallacies = result?.fallacies ?? [];
 
   return (
     <section className={layoutClass}>
@@ -163,13 +150,12 @@ export default function AnalyzePage() {
         <div className="analyze__single">
           <h1 className="title">Detect Fallacies</h1>
 
-          {/* ✅ Bordure “thinking” aussi lors de la première analyse */}
           <Panel
             title="Input"
             isThinking={isBusy}
             actions={
               !isBusy ? (
-                <Button variant="primary" onClick={runFirstAnalyze} disabled={!text.trim()}>
+                <Button variant="primary" onClick={runFirstAnalyze} disabled={!draftText.trim()}>
                   Analyze
                 </Button>
               ) : (
@@ -178,8 +164,8 @@ export default function AnalyzePage() {
             }
           >
             <TextArea
-              value={text}
-              onChange={setText}
+              value={draftText}
+              onChange={setDraftText}
               disabled={!canEdit}
               placeholder="Paste or type text to analyze..."
               rows={10}
@@ -195,13 +181,14 @@ export default function AnalyzePage() {
             isThinking={isBusy}
             actions={
               <>
-                {/* ✅ Primary: Rewrite */}
-                <Button variant="primary" onClick={rewriteText} disabled={isBusy || !text.trim()}>
-                  Rewrite
-                </Button>
+                {/* ✅ Rewrite only when has_fallacy = true */}
+                {hasFallacy ? (
+                  <Button variant="primary" onClick={rewrite} disabled={isBusy}>
+                    Rewrite
+                  </Button>
+                ) : null}
 
-                {/* ✅ Secondary: others */}
-                <Button variant="secondary" onClick={retryAnalyze} disabled={isBusy || !text.trim()}>
+                <Button variant="secondary" onClick={retryAnalyze} disabled={isBusy}>
                   Retry
                 </Button>
 
@@ -211,7 +198,13 @@ export default function AnalyzePage() {
               </>
             }
           >
-            <TextArea value={text} disabled rows={16} />
+            {/* ✅ Highlighted text (not textarea) */}
+            <HighlightedText
+              text={analyzedText || draftText}
+              fallacies={fallacies}
+              activeFallacyId={hoveredFallacyId}
+              onHoverFallacy={setHoveredFallacyId}
+            />
           </Panel>
 
           <Panel title="Result">
@@ -220,7 +213,24 @@ export default function AnalyzePage() {
                 <AiLoader label={busyLabel} />
               </div>
             ) : (
-              <pre className="response">{response || "No response."}</pre>
+              <div className="resultView">
+                <div className="resultView__overall">{result?.overall_explanation ?? "No result."}</div>
+
+                {fallacies.length > 0 ? (
+                  <div className="fallacyList">
+                    {fallacies.map((f) => (
+                      <FallacyCard
+                        key={f.id}
+                        fallacy={f}
+                        active={hoveredFallacyId === f.id}
+                        onHover={setHoveredFallacyId}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="resultView__noFallacy">No fallacies detected.</div>
+                )}
+              </div>
             )}
           </Panel>
         </div>

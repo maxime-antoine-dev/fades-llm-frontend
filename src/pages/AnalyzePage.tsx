@@ -204,18 +204,6 @@ export default function AnalyzePage() {
     window.setTimeout(() => setCopyHint(null), 1200);
   }, [rewrittenText]);
 
-  const onCopyJson = useCallback(async () => {
-    if (!result) return;
-    const payload = {
-      input: leftText,
-      rewritten: rewrittenText,
-      result,
-    };
-    const ok = await copyToClipboard(JSON.stringify(payload, null, 2));
-    setCopyHint(ok ? "Copied JSON." : "Copy failed.");
-    window.setTimeout(() => setCopyHint(null), 1200);
-  }, [result, leftText, rewrittenText]);
-
   const onDownloadPdf = useCallback(() => {
     if (!result) return;
     exportAnalysisToPdf({

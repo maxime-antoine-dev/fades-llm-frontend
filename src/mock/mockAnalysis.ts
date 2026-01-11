@@ -89,11 +89,7 @@ function buildSpans(text: string, quotes: string[]) {
     .map((q) => {
       const start = text.indexOf(q);
       if (start === -1) return null;
-      return {
-        quote: q,
-        start_char: start,
-        end_char: start + q.length,
-      };
+      return { quote: q, start_char: start, end_char: start + q.length };
     })
     .filter(Boolean) as { quote: string; start_char: number; end_char: number }[];
 }
@@ -122,20 +118,13 @@ export function getRandomMockAnalysis(): { analyzedText: string; result: Analysi
   return { analyzedText: pair.inputText, result };
 }
 
-export function getMockRewriteFromAnalysis(analyzedText: string): { analyzedText: string; result: AnalysisResult } {
-  // Simple demo rewrite: make it more neutral + remove fallacies
-  const rewritten = `Rewritten (demo): ${analyzedText
-    .replace(/Everyone knows that/gi, "It may seem that")
-    .replace(/Therefore/gi, "As a result, some might argue that")
+export function getMockRewriteFromAnalysis(originalInput: string): string {
+  // Demo rewrite: neutral tone, remove exaggerated language
+  const rewritten = originalInput
+    .replace(/Everyone knows that/gi, "Some people argue that")
+    .replace(/Therefore/gi, "As a result, one might conclude that")
     .replace(/society will collapse/gi, "there could be negative consequences")
-    .trim()}`;
+    .trim();
 
-  const result: AnalysisResult = {
-    has_fallacy: false,
-    fallacies: [],
-    overall_explanation:
-      "The text was rewritten (demo) to reduce exaggerated leaps and avoid misrepresentations. No fallacy spans are highlighted in this rewritten version.",
-  };
-
-  return { analyzedText: rewritten, result };
+  return `Rewritten (demo): ${rewritten}`;
 }

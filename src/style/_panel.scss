@@ -46,12 +46,17 @@
   }
 
   &__actions {
-    margin-top: 12px;
+    margin-top: 16px;
     display: flex;
     flex-direction: row-reverse;
-    gap: 10px;
     flex-wrap: wrap;
-    justify-content: end;
+    justify-content: space-between;
+    
+    div {
+      gap: 8px;
+      flex-direction: row-reverse;
+      display: flex;
+    }
   }
 
   &__busy {

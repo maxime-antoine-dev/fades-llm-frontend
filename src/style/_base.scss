@@ -32,6 +32,17 @@ body {
 
 .app {
   min-height: 100vh;
+  overflow-y: scroll;
+
+  /* Hide scrollbar but keep scroll */
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge legacy */
+
+  &::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none; /* Chrome/Safari */
+  }
 }
 
 .main {
@@ -40,8 +51,6 @@ body {
   margin: 0 auto;
   padding: 24px;
   height: calc(100vh - 60px);
-  overflow-x: hidden;
-  overflow-y: auto;
   box-sizing: border-box;
 }
 

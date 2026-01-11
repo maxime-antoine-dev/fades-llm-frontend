@@ -8,7 +8,7 @@ export interface FallacySpan {
 }
 
 export interface Fallacy {
-  id: string; // added for UI mapping (hover)
+  id: string; // for UI mapping (hover)
   type: string;
   confidence: number; // 0..1
   evidence_quotes: string[];
@@ -27,13 +27,10 @@ export interface AnalyzeState {
   layout: "single" | "split";
   job: JobType | null;
 
-  /** What the user types before the first analyze */
-  draftText: string;
+  draftText: string; // what the user typed initially
+  analyzedText: string; // what we highlight (input reference)
+  rewrittenText: string | null; // shown above analysis when rewrite is requested
 
-  /** What we render on the left once analyzed (demo: chosen randomly) */
-  analyzedText: string;
-
-  /** Structured response */
   result: AnalysisResult | null;
 
   lastUpdatedAt: number | null;

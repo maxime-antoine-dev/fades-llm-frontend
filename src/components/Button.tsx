@@ -9,6 +9,7 @@ interface ButtonProps {
   type?: "button" | "submit";
   className?: string;
   variant?: ButtonVariant;
+  leftIcon?: ReactNode;
 }
 
 export default function Button({
@@ -18,8 +19,10 @@ export default function Button({
   type = "button",
   className = "",
   variant = "secondary",
+  leftIcon,
 }: ButtonProps) {
-  const variantClass = variant === "primary" ? "button--primary" : "button--secondary";
+  const variantClass =
+    variant === "primary" ? "button--primary" : "button--secondary";
 
   return (
     <button
@@ -28,7 +31,10 @@ export default function Button({
       onClick={onClick}
       disabled={disabled}
     >
-      {children}
+      <span className="button__content">
+        {leftIcon ? <span className="button__icon">{leftIcon}</span> : null}
+        <span className="button__label">{children}</span>
+      </span>
     </button>
   );
 }

@@ -1,11 +1,15 @@
 @use "./config" as *;
 
-/* ---------------------------------------
-   Layout
----------------------------------------- */
-
 .analyze {
-  padding-top: 8px;
+  min-height: 100%;
+  box-sizing: border-box;
+
+  &__single {
+    min-height: 100%;
+    h1 {
+      margin-bottom: 24px;
+    }
+  }
 
   &__split {
     display: flex;
@@ -18,7 +22,7 @@
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -30,4 +34,11 @@
   .analyze__split {
     flex-direction: column;
   }
+
+  .analyze__single {
+      h1 {
+        margin-bottom: 16px;
+        font-size:28px;
+      }
+    }
 }

@@ -35,9 +35,20 @@ body {
 }
 
 .main {
+  position: relative;
   max-width: var(--container-max);
   margin: 0 auto;
   padding: 24px;
+  height: calc(100vh - 60px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+@media (max-width: 900px) {
+  .main {
+    padding: 16px;
+  }
 }
 
 .title {

@@ -181,7 +181,6 @@ export default function AnalyzePage() {
             isThinking={isBusy}
             actions={
               <>
-                {/* ✅ Rewrite only when has_fallacy = true */}
                 {hasFallacy ? (
                   <Button variant="primary" onClick={rewrite} disabled={isBusy}>
                     Rewrite
@@ -198,7 +197,6 @@ export default function AnalyzePage() {
               </>
             }
           >
-            {/* ✅ Highlighted text (not textarea) */}
             <HighlightedText
               text={analyzedText || draftText}
               fallacies={fallacies}

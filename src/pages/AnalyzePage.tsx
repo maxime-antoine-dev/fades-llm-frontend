@@ -23,13 +23,26 @@ import {
 
 const STORAGE_KEY = "fades.analyze.state.v6";
 
-const API_URL =
+function normalizeApiBase(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  // remove trailing slashes
+  const noTrail = s.replace(/\/+$/, "");
+  // remove legacy endpoint if present
+  return noTrail.replace(/\/(analyze|rewrite)$/i, "");
+}
+
+const API_BASE = normalizeApiBase(
   (import.meta as any)?.env?.VITE_FADES_API_URL?.toString?.() ??
-  "https://maxime-antoine-dev-fades-api.hf.space/analyze";
+    "https://maxime-antoine-dev-fades-api.hf.space"
+);
+
+const ANALYZE_URL = `${API_BASE}/analyze`;
+const REWRITE_URL = `${API_BASE}/rewrite`;
 
 // Default request params (match your example)
 const DEFAULT_LIGHT = true;
-const DEFAULT_MAX_NEW_TOKENS = 120;
+const DEFAULT_MAX_NEW_TOKENS = 250;
 
 const initialState: AnalyzeState = {
   status: "idle",
@@ -37,7 +50,7 @@ const initialState: AnalyzeState = {
   job: null,
   draftText: "",
   analyzedText: "",
-  rewrittenText: null, // feature disabled for now (no endpoint)
+  rewrittenText: null,
   result: null,
   error: null,
   lastRequestMs: null,
@@ -58,10 +71,38 @@ type ApiAnalyzeResult = {
   overall_explanation: string;
 };
 
+type ApiRewriteResult = {
+  rewritten_text: string;
+  old_quote: string;
+  replacement_quote: string;
+  why_this_fix?: string;
+  occurrence?: number;
+  span?: {
+    old_start_char: number;
+    old_end_char: number;
+    new_start_char: number;
+    new_end_char: number;
+  };
+};
+
 type ApiResponse =
   | {
       ok: true;
       result: ApiAnalyzeResult;
+      meta?: { timings_s?: { total?: number } };
+    }
+  | {
+      ok: false;
+      error?: string;
+      detail?: any;
+      raw?: string;
+      meta?: any;
+    };
+
+type ApiRewriteResponse =
+  | {
+      ok: true;
+      result: ApiRewriteResult;
       meta?: { timings_s?: { total?: number } };
     }
   | {
@@ -125,7 +166,7 @@ async function postAnalyze(
   text: string
 ): Promise<{ api: ApiResponse; ms: number }> {
   const t0 = performance.now();
-  const res = await fetch(API_URL, {
+  const res = await fetch(ANALYZE_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -153,7 +194,72 @@ async function postAnalyze(
     };
   }
 
-  return { api: (json as ApiResponse) ?? { ok: false, error: "invalid_json" }, ms };
+  return {
+    api: (json as ApiResponse) ?? { ok: false, error: "invalid_json" },
+    ms,
+  };
+}
+
+function occurrenceFromStart(text: string, quote: string, startChar: number): number {
+  if (!quote) return 0;
+  if (startChar < 0) return 0;
+  let occ = 0;
+  let from = 0;
+  while (from < text.length) {
+    const idx = text.indexOf(quote, from);
+    if (idx === -1) break;
+    if (idx === startChar) return occ;
+    occ += 1;
+    from = idx + Math.max(1, quote.length);
+  }
+  return 0;
+}
+
+async function postRewrite(args: {
+  text: string;
+  quote: string;
+  fallacy_type: string;
+  rationale: string;
+  occurrence?: number;
+}): Promise<{ api: ApiRewriteResponse; ms: number }> {
+  const t0 = performance.now();
+  const res = await fetch(REWRITE_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: args.text,
+      quote: args.quote,
+      fallacy_type: args.fallacy_type,
+      rationale: args.rationale,
+      occurrence: typeof args.occurrence === "number" ? args.occurrence : 0,
+      light: DEFAULT_LIGHT,
+      // rewrite usually needs a bit more budget; keep it aligned with your UI defaults
+      max_new_tokens: Math.max(DEFAULT_MAX_NEW_TOKENS, 120),
+    }),
+  });
+  const ms = performance.now() - t0;
+
+  let json: any = null;
+  try {
+    json = await res.json();
+  } catch {
+    // ignore, handled below
+  }
+
+  if (!res.ok) {
+    const msg =
+      (json && (json.error || json.message)) ||
+      `HTTP ${res.status} ${res.statusText || ""}`.trim();
+    return {
+      api: { ok: false, error: msg, detail: json, meta: { status: res.status } },
+      ms,
+    };
+  }
+
+  return {
+    api: (json as ApiRewriteResponse) ?? { ok: false, error: "invalid_json" },
+    ms,
+  };
 }
 
 export default function AnalyzePage() {
@@ -222,6 +328,7 @@ export default function AnalyzePage() {
         lastRequestMs: null,
         lastServerTotalS: null,
         analyzedText: inputText,
+        rewrittenText: null,
         lastUpdatedAt: Date.now(),
       }));
 
@@ -293,6 +400,132 @@ export default function AnalyzePage() {
   const runFirstAnalyze = useCallback(() => startAnalyze(false), [startAnalyze]);
   const retryAnalyze = useCallback(() => startAnalyze(true), [startAnalyze]);
 
+  const copyRewrittenText = useCallback(async () => {
+    if (!state.rewrittenText) return;
+    try {
+      await navigator.clipboard.writeText(state.rewrittenText);
+    } catch {
+      // ignore (permissions / non-HTTPS)
+    }
+  }, [state.rewrittenText]);
+
+  const clearRewrite = useCallback(() => {
+    setState((s) => ({ ...s, rewrittenText: null, lastUpdatedAt: Date.now() }));
+  }, [setState]);
+
+  const useRewriteAsInput = useCallback(() => {
+    const next = (state.rewrittenText || "").trim();
+    if (!next) return;
+    setHoveredFallacyId(null);
+    setState((s) => ({
+      ...s,
+      status: "idle",
+      job: null,
+      layout: "single",
+      draftText: next,
+      analyzedText: "",
+      rewrittenText: null,
+      result: null,
+      error: null,
+      lastRequestMs: null,
+      lastServerTotalS: null,
+      lastUpdatedAt: Date.now(),
+    }));
+  }, [setState, state.rewrittenText]);
+
+  const startRewrite = useCallback(
+    async (fallacyId: string) => {
+      if (inFlightRef.current) return;
+      if (!state.analyzedText?.trim()) return;
+      if (!state.result) return;
+
+      const fallacy = state.result.fallacies.find((f) => f.id === fallacyId);
+      if (!fallacy) return;
+
+      // Prefer the first evidence quote; fall back to the first span quote.
+      const quote = (fallacy.evidence_quotes?.[0] || fallacy.spans?.[0]?.quote || "").trim();
+      if (!quote) return;
+
+      // If we have a span for this quote, compute the exact occurrence so /rewrite targets the right one.
+      const matchingSpan = fallacy.spans.find((sp) => sp.quote === quote) || fallacy.spans[0];
+      const occurrence = matchingSpan
+        ? occurrenceFromStart(state.analyzedText, quote, matchingSpan.start_char)
+        : 0;
+
+      inFlightRef.current = true;
+      setState((s) => ({
+        ...s,
+        status: "loading",
+        job: "rewrite" as JobType,
+        layout: "split",
+        error: null,
+        lastRequestMs: null,
+        lastServerTotalS: null,
+        lastUpdatedAt: Date.now(),
+      }));
+
+      try {
+        const { api, ms } = await postRewrite({
+          text: state.analyzedText,
+          quote,
+          fallacy_type: fallacy.type,
+          rationale: fallacy.rationale,
+          occurrence,
+        });
+
+        if (!api || api.ok !== true) {
+          const msg =
+            (api as any)?.error ||
+            "Rewrite failed (no error message returned by the API).";
+          const statusCode = (api as any)?.meta?.status;
+
+          setState((s) => ({
+            ...s,
+            status: "done",
+            job: null,
+            layout: "split",
+            error: safeError(msg, { code: (api as any)?.error, status: statusCode }),
+            lastRequestMs: Math.round(ms),
+            lastServerTotalS: null,
+            lastUpdatedAt: Date.now(),
+          }));
+          return;
+        }
+
+        setState((s) => ({
+          ...s,
+          status: "done",
+          job: null,
+          layout: "split",
+          rewrittenText: api.result?.rewritten_text ?? null,
+          error: null,
+          lastRequestMs: Math.round(ms),
+          lastServerTotalS:
+            typeof api.meta?.timings_s?.total === "number" ? api.meta.timings_s.total : null,
+          lastUpdatedAt: Date.now(),
+        }));
+      } catch (e: any) {
+        const msg =
+          typeof e?.message === "string"
+            ? e.message
+            : "Network error while calling /rewrite.";
+        setState((s) => ({
+          ...s,
+          status: "done",
+          job: null,
+          layout: "split",
+          error: safeError(msg),
+          lastRequestMs: null,
+          lastServerTotalS: null,
+          lastUpdatedAt: Date.now(),
+        }));
+      } finally {
+        inFlightRef.current = false;
+      }
+    },
+    [setState, state.analyzedText, state.result]
+  );
+
   // If user refreshes mid-request, we can't resume a POST safely: reset gracefully
   useEffect(() => {
     if (status !== "loading") return;
@@ -320,10 +553,10 @@ export default function AnalyzePage() {
     if (!result) return;
     exportAnalysisToPdf({
       inputText: leftText,
-      rewrittenText: null,
+      rewrittenText: state.rewrittenText,
       result,
     });
-  }, [result, leftText]);
+  }, [result, leftText, state.rewrittenText]);
 
   const timingLine = useMemo(() => {
     const parts: string[] = [];
@@ -428,20 +661,42 @@ export default function AnalyzePage() {
               <div className="panel__busy">
                 <AiLoader label={busyLabel} />
               </div>
-            ) : error ? (
-              <div className="resultView">
-                <div className="resultView__error">
-                  <div className="resultView__errorTitle">Error</div>
-                  <div className="resultView__errorText">{error.message}</div>
-                  {timingLine ? (
-                    <div className="resultView__timing">{timingLine}</div>
-                  ) : null}
-                </div>
-              </div>
             ) : (
               <div className="resultView">
                 {timingLine ? (
                   <div className="resultView__timing">{timingLine}</div>
+                ) : null}
+
+                {error ? (
+                  <div className="resultView__error">
+                    <div className="resultView__errorTitle">Error</div>
+                    <div className="resultView__errorText">{error.message}</div>
+                  </div>
+                ) : null}
+
+                {state.rewrittenText ? (
+                  <div className="resultView__rewrite">
+                    <div className="resultView__rewriteTitle">Rewrite suggestion</div>
+                    <TextArea
+                      value={state.rewrittenText}
+                      onChange={() => {
+                        // read-only
+                      }}
+                      disabled
+                      rows={6}
+                    />
+                    <div className="resultView__rewriteActions">
+                      <Button variant="secondary" onClick={copyRewrittenText}>
+                        Copy
+                      </Button>
+                      <Button variant="secondary" onClick={useRewriteAsInput}>
+                        Use as input
+                      </Button>
+                      <Button variant="secondary" onClick={clearRewrite}>
+                        Clear
+                      </Button>
+                    </div>
+                  </div>
                 ) : null}
 
                 <div className="resultView__overall">
@@ -451,18 +706,26 @@ export default function AnalyzePage() {
                 {fallacies.length > 0 ? (
                   <div className="fallacyList">
                     {fallacies.map((f) => (
-                      <FallacyCard
-                        key={f.id}
-                        fallacy={f}
-                        active={hoveredFallacyId === f.id}
-                        onHover={setHoveredFallacyId}
-                      />
+                      <div key={f.id} className="fallacyList__item">
+                        <FallacyCard
+                          fallacy={f}
+                          active={hoveredFallacyId === f.id}
+                          onHover={setHoveredFallacyId}
+                        />
+                        <div className="fallacyList__itemActions">
+                          <Button
+                            variant="secondary"
+                            onClick={() => startRewrite(f.id)}
+                            disabled={!analyzedText.trim()}
+                          >
+                            Rewrite
+                          </Button>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="resultView__noFallacy">
-                    No fallacies detected.
-                  </div>
+                  <div className="resultView__noFallacy">No fallacies detected.</div>
                 )}
               </div>
             )}

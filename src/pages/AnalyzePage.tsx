@@ -5,23 +5,31 @@ import TextArea from "../components/TextArea";
 import Panel from "../components/Panel";
 import HighlightedText from "../components/HighlightedText";
 import FallacyCard from "../components/FallacyCard";
-import {
-  getMockRewriteFromAnalysis,
-  getRandomMockAnalysis,
-} from "../mock/mockAnalysis";
-import type { AnalyzeState, JobType } from "../types/analyse";
+import type {
+  AnalyzeState,
+  ApiError,
+  JobType,
+  FallacySpan,
+  AnalysisResult,
+} from "../types/analyse";
 import usePersistedState from "../hooks/userPersistedState";
 import { exportAnalysisToPdf } from "../utils/exportPdf";
 import {
-  CopyIcon,
   DownloadIcon,
-  PenIcon,
   PlusIcon,
   RefreshIcon,
   SparklesIcon,
 } from "../components/icon";
 
-const STORAGE_KEY = "fades.analyze.state.v5";
+const STORAGE_KEY = "fades.analyze.state.v6";
+
+const API_URL =
+  (import.meta as any)?.env?.VITE_FADES_API_URL?.toString?.() ??
+  "https://maxime-antoine-dev-fades-api.hf.space/analyze";
+
+// Default request params (match your example)
+const DEFAULT_LIGHT = true;
+const DEFAULT_MAX_NEW_TOKENS = 120;
 
 const initialState: AnalyzeState = {
   status: "idle",
@@ -29,49 +37,123 @@ const initialState: AnalyzeState = {
   job: null,
   draftText: "",
   analyzedText: "",
-  rewrittenText: null,
+  rewrittenText: null, // feature disabled for now (no endpoint)
   result: null,
+  error: null,
+  lastRequestMs: null,
+  lastServerTotalS: null,
   lastUpdatedAt: null,
 };
 
-function sleep(ms: number) {
-  return new Promise((r) => setTimeout(r, ms));
-}
+type ApiFallacy = {
+  type: string;
+  confidence: number;
+  evidence_quotes: string[];
+  rationale: string;
+};
 
-async function simulateAnalyze(): Promise<{
-  analyzedText: string;
-  result: AnalyzeState["result"];
-}> {
-  await sleep(900 + Math.floor(Math.random() * 600));
-  const { analyzedText, result } = getRandomMockAnalysis();
-  return { analyzedText, result };
-}
+type ApiAnalyzeResult = {
+  has_fallacy: boolean;
+  fallacies: ApiFallacy[];
+  overall_explanation: string;
+};
 
-async function simulateRewrite(originalInput: string): Promise<string> {
-  await sleep(700 + Math.floor(Math.random() * 500));
-  return getMockRewriteFromAnalysis(originalInput);
-}
-
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // fallback
-    try {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.left = "-9999px";
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      return true;
-    } catch {
-      return false;
+type ApiResponse =
+  | {
+      ok: true;
+      result: ApiAnalyzeResult;
+      meta?: { timings_s?: { total?: number } };
     }
+  | {
+      ok: false;
+      error?: string;
+      detail?: any;
+      raw?: string;
+      meta?: any;
+    };
+
+function safeError(message: string, extra?: Partial<ApiError>): ApiError {
+  return { message, ...extra };
+}
+
+function makeId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return Math.random().toString(16).slice(2) + Date.now().toString(16);
   }
+}
+
+function findAllSpans(text: string, quote: string): FallacySpan[] {
+  const spans: FallacySpan[] = [];
+  if (!quote) return spans;
+
+  let from = 0;
+  while (from < text.length) {
+    const idx = text.indexOf(quote, from);
+    if (idx === -1) break;
+    spans.push({ quote, start_char: idx, end_char: idx + quote.length });
+    from = idx + Math.max(1, quote.length);
+  }
+  return spans;
+}
+
+function enrichResult(inputText: string, api: ApiAnalyzeResult): AnalysisResult {
+  const fallacies = (api.fallacies ?? []).map((f) => {
+    const allSpans = (f.evidence_quotes ?? []).flatMap((q) =>
+      findAllSpans(inputText, q)
+    );
+
+    return {
+      id: makeId(),
+      type: f.type,
+      confidence: f.confidence,
+      evidence_quotes: f.evidence_quotes ?? [],
+      spans: allSpans,
+      rationale: f.rationale,
+    };
+  });
+
+  return {
+    has_fallacy: Boolean(api.has_fallacy),
+    fallacies,
+    overall_explanation: api.overall_explanation ?? "",
+  };
+}
+
+async function postAnalyze(
+  text: string
+): Promise<{ api: ApiResponse; ms: number }> {
+  const t0 = performance.now();
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text,
+      light: DEFAULT_LIGHT,
+      max_new_tokens: DEFAULT_MAX_NEW_TOKENS,
+    }),
+  });
+  const ms = performance.now() - t0;
+
+  let json: any = null;
+  try {
+    json = await res.json();
+  } catch {
+    // ignore, handled below
+  }
+
+  if (!res.ok) {
+    const msg =
+      (json && (json.error || json.message)) ||
+      `HTTP ${res.status} ${res.statusText || ""}`.trim();
+    return {
+      api: { ok: false, error: msg, detail: json, meta: { status: res.status } },
+      ms,
+    };
+  }
+
+  return { api: (json as ApiResponse) ?? { ok: false, error: "invalid_json" }, ms };
 }
 
 export default function AnalyzePage() {
@@ -82,16 +164,17 @@ export default function AnalyzePage() {
   const inFlightRef = useRef(false);
 
   const [hoveredFallacyId, setHoveredFallacyId] = useState<string | null>(null);
-  const [copyHint, setCopyHint] = useState<string | null>(null);
 
   const {
     status,
     layout,
     draftText,
     analyzedText,
-    rewrittenText,
     result,
     job,
+    error,
+    lastRequestMs,
+    lastServerTotalS,
   } = state;
 
   const isBusy = status === "loading";
@@ -114,57 +197,90 @@ export default function AnalyzePage() {
 
   const resetToNewAnalyze = useCallback(() => {
     setHoveredFallacyId(null);
-    setCopyHint(null);
     setState({
       ...initialState,
       lastUpdatedAt: Date.now(),
     });
   }, [setState]);
 
-  const startJob = useCallback(
-    async (jobType: JobType, keepSplitLayout: boolean) => {
+  const startAnalyze = useCallback(
+    async (keepSplitLayout: boolean) => {
       if (inFlightRef.current) return;
-      inFlightRef.current = true;
 
+      const inputText = (state.analyzedText || state.draftText || "").trim();
+      if (!inputText) return;
+
+      inFlightRef.current = true;
       setHoveredFallacyId(null);
-      setCopyHint(null);
 
       setState((s) => ({
         ...s,
         status: "loading",
-        job: jobType,
+        job: "analyze" as JobType,
         layout: keepSplitLayout ? "split" : "single",
+        error: null,
+        lastRequestMs: null,
+        lastServerTotalS: null,
+        analyzedText: inputText,
         lastUpdatedAt: Date.now(),
       }));
 
       try {
-        if (jobType === "rewrite") {
-          // IMPORTANT: rewrite should NOT change input or analysis
-          const baseInput = state.analyzedText || state.draftText || "";
-          const rewritten = await simulateRewrite(baseInput);
+        const { api, ms } = await postAnalyze(inputText);
+
+        if (!api || api.ok !== true) {
+          const msg =
+            (api as any)?.error ||
+            "Request failed (no error message returned by the API).";
+          const statusCode = (api as any)?.meta?.status;
 
           setState((s) => ({
             ...s,
-            status: "done",
+            status: "idle",
             job: null,
             layout: "split",
-            rewrittenText: rewritten, // only add rewritten text
+            result: null,
+            rewrittenText: null,
+            error: safeError(msg, { code: (api as any)?.error, status: statusCode }),
+            lastRequestMs: Math.round(ms),
+            lastServerTotalS: null,
             lastUpdatedAt: Date.now(),
           }));
           return;
         }
 
-        // analyze
-        const res = await simulateAnalyze();
+        const enriched = enrichResult(inputText, api.result);
 
         setState((s) => ({
           ...s,
           status: "done",
           job: null,
           layout: "split",
-          analyzedText: res.analyzedText,
-          result: res.result,
-          rewrittenText: null, // reset rewrite when re-analyzing
+          result: enriched,
+          rewrittenText: null,
+          error: null,
+          lastRequestMs: Math.round(ms),
+          lastServerTotalS:
+            typeof api.meta?.timings_s?.total === "number"
+              ? api.meta!.timings_s!.total!
+              : null,
+          lastUpdatedAt: Date.now(),
+        }));
+      } catch (e: any) {
+        const msg =
+          typeof e?.message === "string"
+            ? e.message
+            : "Network error while calling /analyze.";
+        setState((s) => ({
+          ...s,
+          status: "idle",
+          job: null,
+          layout: "split",
+          result: null,
+          rewrittenText: null,
+          error: safeError(msg),
+          lastRequestMs: null,
+          lastServerTotalS: null,
           lastUpdatedAt: Date.now(),
         }));
       } finally {
@@ -174,44 +290,50 @@ export default function AnalyzePage() {
     [setState, state.analyzedText, state.draftText]
   );
 
-  const runFirstAnalyze = useCallback(
-    () => startJob("analyze", false),
-    [startJob]
-  );
-  const retryAnalyze = useCallback(() => startJob("analyze", true), [startJob]);
-  const rewrite = useCallback(() => startJob("rewrite", true), [startJob]);
+  const runFirstAnalyze = useCallback(() => startAnalyze(false), [startAnalyze]);
+  const retryAnalyze = useCallback(() => startAnalyze(true), [startAnalyze]);
 
-  // Resume after refresh if mid-job
+  // If user refreshes mid-request, we can't resume a POST safely: reset gracefully
   useEffect(() => {
     if (status !== "loading") return;
     if (inFlightRef.current) return;
-    startJob(job ?? "analyze", true);
-  }, [status, job, startJob]);
+
+    setState((s) => ({
+      ...s,
+      status: "idle",
+      job: null,
+      layout: s.analyzedText ? "split" : "single",
+      error: safeError("Request was interrupted (page reload)."),
+      lastUpdatedAt: Date.now(),
+    }));
+  }, [status, setState]);
 
   const layoutClass = useMemo(() => {
     if (showSplit) return "analyze analyze--split";
     return "analyze";
   }, [showSplit]);
 
-  const hasFallacy = Boolean(result?.has_fallacy);
   const fallacies = result?.fallacies ?? [];
   const leftText = analyzedText || draftText;
-
-  const onCopyRewritten = useCallback(async () => {
-    if (!rewrittenText) return;
-    const ok = await copyToClipboard(rewrittenText);
-    setCopyHint(ok ? "Copied rewritten text." : "Copy failed.");
-    window.setTimeout(() => setCopyHint(null), 1200);
-  }, [rewrittenText]);
 
   const onDownloadPdf = useCallback(() => {
     if (!result) return;
     exportAnalysisToPdf({
       inputText: leftText,
-      rewrittenText,
+      rewrittenText: null,
       result,
     });
-  }, [result, leftText, rewrittenText]);
+  }, [result, leftText]);
+
+  const timingLine = useMemo(() => {
+    const parts: string[] = [];
+    if (typeof lastRequestMs === "number")
+      parts.push(`Request: ${(lastRequestMs / 1000).toFixed(2)}s`);
+    if (typeof lastServerTotalS === "number")
+      parts.push(`Server: ${lastServerTotalS.toFixed(3)}s`);
+    if (parts.length === 0) return null;
+    return parts.join(" · ");
+  }, [lastRequestMs, lastServerTotalS]);
 
   return (
     <section className={layoutClass}>
@@ -243,6 +365,13 @@ export default function AnalyzePage() {
               placeholder="Paste or type text to analyze..."
               rows={10}
             />
+
+            {error ? (
+              <div className="resultView__error">
+                <div className="resultView__errorTitle">Error</div>
+                <div className="resultView__errorText">{error.message}</div>
+              </div>
+            ) : null}
           </Panel>
         </div>
       )}
@@ -260,41 +389,32 @@ export default function AnalyzePage() {
 
           <Panel
             actions={
-              result && !isBusy ? (
+              !isBusy ? (
                 <>
                   <div>
-                  {hasFallacy ? (
                     <Button
-                      variant="primary"
-                      onClick={rewrite}
-                      disabled={isBusy}
-                      leftIcon={<PenIcon />}
+                      variant="secondary"
+                      onClick={onDownloadPdf}
+                      leftIcon={<DownloadIcon />}
+                      disabled={!result}
                     >
-                      Rewrite
+                      PDF
                     </Button>
-                  ) : null}
 
-                  <Button
-                    variant="secondary"
-                    onClick={onDownloadPdf}
-                    leftIcon={<DownloadIcon />}
-                  >
-                    PDF
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={retryAnalyze}
-                    disabled={isBusy}
-                    leftIcon={<RefreshIcon />}
-                  >
-                    Retry
-                  </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={retryAnalyze}
+                      leftIcon={<RefreshIcon />}
+                      disabled={!leftText.trim()}
+                    >
+                      Retry
+                    </Button>
                   </div>
+
                   <div>
                     <Button
                       variant="secondary"
                       onClick={resetToNewAnalyze}
-                      disabled={isBusy}
                       leftIcon={<PlusIcon />}
                     >
                       New analysis
@@ -308,36 +428,20 @@ export default function AnalyzePage() {
               <div className="panel__busy">
                 <AiLoader label={busyLabel} />
               </div>
+            ) : error ? (
+              <div className="resultView">
+                <div className="resultView__error">
+                  <div className="resultView__errorTitle">Error</div>
+                  <div className="resultView__errorText">{error.message}</div>
+                  {timingLine ? (
+                    <div className="resultView__timing">{timingLine}</div>
+                  ) : null}
+                </div>
+              </div>
             ) : (
               <div className="resultView">
-                {rewrittenText ? (
-                  <div className="rewriteBox">
-                    <div className="rewriteBox__top">
-                      <div>
-                        <div className="rewriteBox__title">
-                          Rewritten version
-                        </div>
-                      </div>
-
-                      <div className="rewriteBox__actions">
-                        <button
-                          className="linkButton"
-                          onClick={onCopyRewritten}
-                          type="button"
-                        >
-                          <span className="linkButton__icon">
-                            <CopyIcon size={16} />
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <pre className="rewriteBox__text">{rewrittenText}</pre>
-
-                    {copyHint ? (
-                      <div className="rewriteBox__toast">{copyHint}</div>
-                    ) : null}
-                  </div>
+                {timingLine ? (
+                  <div className="resultView__timing">{timingLine}</div>
                 ) : null}
 
                 <div className="resultView__overall">

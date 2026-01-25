@@ -1,0 +1,125 @@
+@use "./config" as *;
+
+.about {
+  &__header {
+    margin-bottom: 14px;
+  }
+
+  &__lead {
+    margin: 0;
+    max-width: 80ch;
+    line-height: 1.55;
+  }
+
+  /* SINGLE COLUMN ALWAYS */
+  &__grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  &__h2 {
+    margin: 0 0 10px;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+
+  &__p {
+    margin: 0 0 10px;
+    line-height: 1.55;
+  }
+
+  &__stack {
+    display: grid;
+    gap: 12px;
+    margin-top: 6px;
+  }
+
+  &__item {
+    padding: 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-soft);
+    background: var(--color-surface-muted);
+  }
+
+  &__label {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    opacity: 0.9;
+    margin-bottom: 4px;
+  }
+
+  &__sub {
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+
+  &__link {
+    color: var(--color-text);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(233, 238, 252, 0.25);
+
+    &:hover {
+      border-bottom-color: rgba(233, 238, 252, 0.55);
+    }
+  }
+
+  &__ext {
+    margin-left: 6px;
+    opacity: 0.7;
+    font-size: 0.95em;
+  }
+
+  /* Code blocks */
+  &__codeWrap {
+    margin-top: 12px;
+  }
+
+  &__codeHeader {
+    margin-bottom: 8px;
+  }
+
+  &__codeTitle {
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  &__codeSubtitle {
+    font-size: 13px;
+  }
+
+  &__codeBlock {
+    position: relative;
+  }
+
+  &__codeLang {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 12px;
+    opacity: 0.7;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(0, 0, 0, 0.18);
+  }
+
+  &__code {
+    margin: 0;
+    padding: 12px;
+    padding-top: 34px; /* room for the language badge */
+    border-radius: var(--radius-md);
+    background: var(--color-input-bg);
+    border: 1px solid var(--color-input-border);
+    white-space: pre;
+    overflow: auto;
+    font-size: 13px;
+    line-height: 1.5;
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", "Courier New", monospace;
+    }
+  }
+}

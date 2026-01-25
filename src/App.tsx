@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import AnalyzePage from "./pages/AnalyzePage";
-import PlaceholderPage from "./pages/PlaceholderPage";
+import AboutPage from "./pages/AboutPage";
 import type { NavbarMenuItem } from "./components/Navbar";
 import Navbar from "./components/Navbar";
 
-type PageKey = "analyze" | "about" | "code";
+type PageKey = "analyze" | "about";
 
 // Keep both in case you used older keys before
 const ANALYZE_STORAGE_KEYS = [
@@ -28,14 +28,12 @@ export default function App() {
   };
 
   const menuItems: NavbarMenuItem[] = [
-    { label: "Analyse", enabled: false, onClick: () => setPage("analyze") },
-    { label: "About", enabled: false, onClick: () => setPage("about") },
-    { label: "Code", enabled: false, onClick: () => setPage("code") },
+    { label: "Analyse", enabled: true, onClick: () => setPage("analyze") },
+    { label: "About", enabled: true, onClick: () => setPage("about") },
   ];
 
   const content = useMemo(() => {
-    if (page === "about") return <PlaceholderPage title="About" />;
-    if (page === "code") return <PlaceholderPage title="Code" />;
+    if (page === "about") return <AboutPage />;
     return <AnalyzePage key={resetNonce} />;
   }, [page, resetNonce]);
 

@@ -34,7 +34,7 @@ function normalizeApiBase(raw: string): string {
 
 const API_BASE = normalizeApiBase(
   (import.meta as any)?.env?.VITE_FADES_API_URL?.toString?.() ??
-    "https://maxime-antoine-dev-fades-api.hf.space"
+    "http://localhost:7860"
 );
 
 const ANALYZE_URL = `${API_BASE}/analyze`;
@@ -61,6 +61,7 @@ const initialState: AnalyzeState = {
 type ApiFallacy = {
   type: string;
   confidence: number;
+  technical_confidence: number;
   evidence_quotes: string[];
   rationale: string;
 };
@@ -148,7 +149,7 @@ function enrichResult(inputText: string, api: ApiAnalyzeResult): AnalysisResult 
     return {
       id: makeId(),
       type: f.type,
-      confidence: f.confidence,
+      confidence: f.technical_confidence,
       evidence_quotes: f.evidence_quotes ?? [],
       spans: allSpans,
       rationale: f.rationale,

@@ -47,7 +47,7 @@ export default function AboutPage() {
 POST /analyze
 body:
 {
-  "text": ""
+  "text": "I tried two new apps and they crashed, so all new apps are unstable."
 }
 
 POST /rewrite
@@ -70,6 +70,16 @@ body:
       </div>
 
       <div className="about__grid">
+
+        <Panel isThinking={false}>
+            <h2 className="about__h2">Youtube Demo</h2>
+            <p className="about__p muted">Youtube Demo presenting the project</p>
+            <p className="about__p">
+              <ExtLink href="https://www.youtube.com/watch?v=Egt3-AmN9JY">https://www.youtube.com/watch?v=Egt3-AmN9JY</ExtLink>
+            </p>
+          </Panel>
+
+
         <Panel isThinking={false}>
           <h2 className="about__h2">Training + dataset</h2>
           <p className="about__p muted">Code for training and dataset preparation:</p>

@@ -42,20 +42,6 @@ function CodeBlock({
 }
 
 export default function AboutPage() {
-  const quantizedCode = `from huggingface_hub import hf_hub_download
-
-REPO_ID = "maxime-antoine-dev/fades-mistral-v02-gguf"
-HF_FILENAME = "fades-mistral-v02.Q4_K_M.gguf"  # pick any .gguf file from the repo
-
-# v1
-p1 = hf_hub_download(repo_id=REPO_ID, filename=HF_FILENAME, revision="v1")
-print("v1 path:", p1)
-
-# v2
-p2 = hf_hub_download(repo_id=REPO_ID, filename=HF_FILENAME, revision="v2")
-print("v2 path:", p2)
-`;
-
   const apiCode = `GET /health
 
 POST /analyze

@@ -32,17 +32,10 @@ function normalizeApiBase(raw: string): string {
   return noTrail.replace(/\/(analyze|rewrite)$/i, "");
 }
 
-const API_BASE = normalizeApiBase(
-  (import.meta as any)?.env?.VITE_FADES_API_URL?.toString?.() ??
-    "https://maxime-antoine-dev-fades-api.hf.space"
-);
+const API_BASE = normalizeApiBase("https://maxime-antoine-dev-fades-api.hf.space");
 
 const ANALYZE_URL = `${API_BASE}/analyze`;
 const REWRITE_URL = `${API_BASE}/rewrite`;
-
-// Default request params (match your example)
-const DEFAULT_LIGHT = true;
-const DEFAULT_MAX_NEW_TOKENS = 250;
 
 const initialState: AnalyzeState = {
   status: "idle",
@@ -172,8 +165,6 @@ async function postAnalyze(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       text,
-      light: DEFAULT_LIGHT,
-      max_new_tokens: DEFAULT_MAX_NEW_TOKENS,
     }),
   });
   const ms = performance.now() - t0;
@@ -233,9 +224,6 @@ async function postRewrite(args: {
       fallacy_type: args.fallacy_type,
       rationale: args.rationale,
       occurrence: typeof args.occurrence === "number" ? args.occurrence : 0,
-      light: DEFAULT_LIGHT,
-      // rewrite usually needs a bit more budget; keep it aligned with your UI defaults
-      max_new_tokens: Math.max(DEFAULT_MAX_NEW_TOKENS, 120),
     }),
   });
   const ms = performance.now() - t0;

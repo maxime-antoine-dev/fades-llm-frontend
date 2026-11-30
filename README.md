@@ -1,73 +1,45 @@
-# React + TypeScript + Vite
+# FADES — Fallacy Detection & Explanation System (web app)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**Live: [fades-llm.vercel.app](https://fades-llm.vercel.app)** · [Video demo](https://www.youtube.com/watch?v=Egt3-AmN9JY) · [Model & training repo](https://github.com/Dorian-T/LLM-FADES)
 
-Currently, two official plugins are available:
+Paste an argument; a fine-tuned LLM tells you whether it contains a logical fallacy, which one,
+quotes the exact evidence, explains why, and can rewrite the passage without the fallacy.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+This repository is the front end. The model behind it is **Mistral 7B Instruct v0.2 fine-tuned
+with LoRA** on a labelled fallacy dataset, built as a team for the *Theory and Practical
+Applications of LLMs* course of the AI Master's at Université Claude Bernard Lyon 1 (January 2026).
 
-## React Compiler
+## What the app does
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Analyze** — `POST /analyze` returns every detected fallacy with its type, a confidence score,
+  evidence quotes with character offsets, and a rationale. The offsets drive in-text highlighting:
+  hovering a fallacy card highlights its span in the original text, and vice versa.
+- **Rewrite** — `POST /rewrite` sends one flagged quote back to the model and shows a corrected
+  version of the text next to the analysis (split layout).
+- **Export** — the full analysis downloads as a PDF report (jsPDF).
+- The draft and the last result persist across reloads.
 
-## Expanding the ESLint configuration
+React 19 · TypeScript · Vite · Sass. Deployed on Vercel.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Model & API
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+| | |
+|---|---|
+| LoRA adapter (Mistral 7B Instruct v0.2) | [huggingface.co/maxime-antoine-dev/fades](https://huggingface.co/maxime-antoine-dev/fades) |
+| Quantized GGUF (~4 GB, CPU-friendly) | [huggingface.co/maxime-antoine-dev/fades-mistral-v02-gguf](https://huggingface.co/maxime-antoine-dev/fades-mistral-v02-gguf) |
+| Inference API used by this app | [Hugging Face Space `fades-api`](https://huggingface.co/spaces/maxime-antoine-dev/fades-api) |
+| Training & evaluation notebooks, dataset | [Dorian-T/LLM-FADES](https://github.com/Dorian-T/LLM-FADES) |
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+The API runs on a free Hugging Face Space: the first request after a while wakes it up and can
+take a minute.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Run locally
+
+```bash
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Authors
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Dorian TONNIS, Mustapha EL ABRIDI, Maxime ANTOINE — front end by Maxime ANTOINE.
